@@ -55,6 +55,7 @@ from session_context import (
     conversation_key,
     enter_workspace,
     session_dir_for_payload,
+    workspace_absent,
 )
 from session_start import bootstrap_root_session
 
@@ -156,6 +157,18 @@ def main():
     try:
         enter_workspace(payload)
     except (OSError, ValueError):
+        if workspace_absent(payload):
+            envelope, action = antigravity_envelope(payload)
+            if envelope is None or action is None:
+                deny("Gravitas received a PreToolUse payload without toolCall.name.")
+                return
+            if (action.kind in ("write", "network")
+                    or (action.kind == "execute" and action.mutation != "none")
+                    or action.tool == "invoke_subagent"):
+                deny("Gravitas has no active workspace; only read-only inspection is allowed until a workspace is opened.")
+                return
+            print(json.dumps({"decision": "allow"}))
+            return
         deny("Gravitas could not resolve the hook workspace; denied fail-closed.")
         return
 

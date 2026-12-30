@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from hook_runtime import ensure_jsonschema_runtime
 from datetime import datetime, timezone
-from session_context import conversation_key, enter_workspace, session_dir_for_payload
+from session_context import conversation_key, enter_workspace, session_dir_for_payload, workspace_absent
 from child_session import (
     claim_pending_child,
     complete_child_handoff,
@@ -311,6 +311,13 @@ def main():
     try:
         enter_workspace(payload)
     except (OSError, ValueError):
+        if workspace_absent(payload):
+            print(json.dumps({
+                "decision": "allow",
+                "unverified": True,
+                "reason": "Completion gate: no active workspace; stopping as UNVERIFIED with no completion claim",
+            }))
+            return
         print(json.dumps({"decision": "continue",
                           "reason": "Completion gate: hook workspace unavailable; cannot verify completion"}))
         return

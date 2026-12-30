@@ -786,6 +786,22 @@ class PluginWorkingDirectoryTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse((plugin / ".gravitas").exists())
 
+    def test_absent_workspace_allows_read_only_and_stops_unverified(self):
+        for extra in ({"workspacePaths": []}, {"workspacePaths": None}, {"workspace_paths": []}):
+            with self.subTest(extra=extra), tempfile.TemporaryDirectory() as directory:
+                plugin = Path(directory)
+                base = {"conversationId": "workspaceless", **extra}
+                read = {**base, "toolCall": {"name": "read_file", "args": {"Path": str(plugin / "a.txt")}}}
+                pre_read = json.loads(run_script("pre_tool.py", json.dumps(read), plugin).stdout)
+                self.assertEqual(pre_read["decision"], "allow", pre_read)
+                write = {**base, "toolCall": {"name": "write_to_file", "args": {"TargetFile": "x"}}}
+                pre_write = json.loads(run_script("pre_tool.py", json.dumps(write), plugin).stdout)
+                self.assertEqual(pre_write["decision"], "deny", pre_write)
+                stop = json.loads(run_script("stop_gate.py", json.dumps(base), plugin).stdout)
+                self.assertEqual(stop["decision"], "allow", stop)
+                self.assertTrue(stop.get("unverified"), stop)
+                self.assertFalse((plugin / ".gravitas").exists())
+
     def test_unknown_native_conversation_cannot_stop_as_verified(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

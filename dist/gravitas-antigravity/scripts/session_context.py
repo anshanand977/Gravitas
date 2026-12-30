@@ -15,6 +15,25 @@ from pathlib import Path
 SESSION_ROOT = Path(".gravitas") / "sessions"
 
 
+def workspace_absent(payload: object) -> bool:
+    """Return True when the host explicitly reports no active workspace.
+
+    Explicitly empty or null ``workspacePaths`` / ``workspace_paths`` indicate
+    a workspace-less session. Omitted workspace metadata from the plugin root
+    and invalid entries (relative paths, non-lists, missing directories) still
+    return False so callers fail closed.
+    """
+    if not isinstance(payload, dict):
+        return False
+    if "workspacePaths" in payload:
+        roots = payload["workspacePaths"]
+        return roots is None or (isinstance(roots, list) and len(roots) == 0)
+    if "workspace_paths" in payload:
+        roots = payload["workspace_paths"]
+        return roots is None or (isinstance(roots, list) and len(roots) == 0)
+    return False
+
+
 def enter_workspace(payload: object) -> None:
     """Select the first host workspace before accessing relative runtime state.
 
